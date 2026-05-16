@@ -1,0 +1,474 @@
+import telebot
+import requests
+import json
+import os
+from datetime import datetime, timedelta
+
+# ================== CONFIG ==================
+BOT_TOKEN = "8324744283:AAGPqHbi9LxMnVqFTUovjrV9UGgDr0z9ZfY"
+DEEPSEEK_API_KEY = "sk-74d6e0a4016848ebad920a82074e83fa"
+ADMIN_USERNAME = "@AiCodeProBot"
+# =============================================
+
+bot = telebot.TeleBot(BOT_TOKEN)
+USERS_FILE = "users.json"
+
+# ملاتړ شوې ژبې
+LANGUAGES = {
+    "en": "English 🇬🇧",
+    "ps": "پښتو 🇦🇫",
+    "fa": "دری 🇦🇫",
+    "ar": "العربية 🇸🇦",
+    "ur": "اردو 🇵🇰",
+    "ru": "Русский 🇷🇺",
+    "zh": "中文 🇨🇳",
+    "fr": "Français 🇫🇷"
+}
+
+# د هرې ژبې لپاره د AI prompt لارښوونه
+LANG_INSTRUCTIONS = {
+    "en": "in ENGLISH",
+    "ps": "in PASHTO (پښتو) language",
+    "fa": "in DARI (دری) language",
+    "ar": "in ARABIC (العربية) language",
+    "ur": "in URDU (اردو) language",
+    "ru": "in RUSSIAN (Русский) language",
+    "zh": "in CHINESE (中文) language",
+    "fr": "in FRENCH (Français) language"
+}
+
+# د هرې ژبې لپاره UI متنونه
+TEXTS = {
+    "welcome": {
+        "en": "🌟 *Welcome to AI Code Pro Bot!* 🌟\n\nI review and fix your code using advanced AI.\n\n✨ *Features:*\n🔍 Find bugs instantly\n🔧 Get corrected code\n📝 Understand what was wrong\n⚡ Performance optimization\n💡 Best practices\n\n📋 *Supported Languages:*\nPython, JavaScript, Java, C++, C#, PHP, Go, Rust & more!\n\n🚀 *Plans:*\n🆓 Free: 10 reviews/day\n💎 Premium: Unlimited ($10/month)\n\n🌐 *Language:* /language\n\nSend me your code, I'll review it!\n\n📊 *Commands:*\n/review - Code review\n/premium - Get premium\n/stats - Your stats\n/language - Change language\n/help - Help",
+        "ps": "🌟 *AI Code Pro Bot ته ښه راغلاست!* 🌟\n\nزه ستاسو د کوډ د review کولو لپاره یم.\n\n✨ *ځانګړنې:*\n🔍 د bugs موندل\n🔧 اصلاح شوی کوډ\n📝 تشریح\n⚡ د performance مشوره\n💡 مسلکي لارښوونې\n\n📋 *ملاتړ شوې ژبې:*\nPython, JavaScript, Java, C++, C#, PHP او نورې!\n\n🚀 *پلانونه:*\n🆓 وړیا: ۱۰ reviews/ورځ\n💎 Premium: نامحدود ($10/میاشت)\n\n🌐 *ژبه:* /language\n\nخپل کوډ راولېږئ!\n\n📊 *کمانډونه:*\n/review - کوډ review\n/premium - Premium\n/stats - احصایه\n/language - ژبه بدلول\n/help - لارښود",
+        "fa": "🌟 *به AI Code Pro Bot خوش آمدید!* 🌟\n\nمن کد شما را با هوش مصنوعی بررسی می‌کنم.\n\n✨ *ویژگی‌ها:*\n🔍 یافتن باگ‌ها\n🔧 کد اصلاح شده\n📝 توضیح\n⚡ بهینه‌سازی\n💡 بهترین روش‌ها\n\n📋 *زبان‌های پشتیبانی شده:*\nPython, JavaScript, Java, C++, C#, PHP و بیشتر!\n\n🚀 *طرح‌ها:*\n🆓 رایگان: ۱۰ بررسی/روز\n💎 پریمیوم: نامحدود ($۱۰/ماه)\n\n🌐 *زبان:* /language\n\nکد خود را بفرستید!\n\n📊 *دستورات:*\n/review - بررسی کد\n/premium - پریمیوم\n/stats - آمار\n/language - تغییر زبان\n/help - راهنما",
+        "ar": "🌟 *مرحباً بك في AI Code Pro Bot!* 🌟\n\nأقوم بمراجعة كودك باستخدام الذكاء الاصطناعي.\n\n✨ *الميزات:*\n🔍 اكتشاف الأخطاء\n🔧 الكود المصحح\n📝 الشرح\n⚡ تحسين الأداء\n💡 أفضل الممارسات\n\n📋 *اللغات المدعومة:*\nPython, JavaScript, Java, C++, C#, PHP والمزيد!\n\n🚀 *الخطط:*\n🆓 مجاني: ۱۰ مراجعات/يوم\n💎 بريميوم: غير محدود ($۱۰/شهر)\n\n🌐 *اللغة:* /language\n\nأرسل كودك!\n\n📊 *الأوامر:*\n/review - مراجعة الكود\n/premium - بريميوم\n/stats - إحصائيات\n/language - تغيير اللغة\n/help - مساعدة",
+        "ur": "🌟 *AI Code Pro Bot میں خوش آمدید!* 🌟\n\nمیں AI سے آپ کا کوڈ ریویو کرتا ہوں۔\n\n✨ *خصوصیات:*\n🔍 bugs تلاش کرنا\n🔧 درست شدہ کوڈ\n📝 وضاحت\n⚡ کارکردگی بہتری\n💡 بہترین طریقے\n\n📋 *سپورٹڈ زبانیں:*\nPython, JavaScript, Java, C++, C#, PHP اور مزید!\n\n🚀 *پلانز:*\n🆓 مفت: ۱۰ ریویوز/دن\n💎 پریمیم: لامحدود ($۱۰/ماہ)\n\n🌐 *زبان:* /language\n\nاپنا کوڈ بھیجیں!\n\n📊 *کمانڈز:*\n/review - کوڈ ریویو\n/premium - پریمیم\n/stats - شماریات\n/language - زبان تبدیل کریں\n/help - مدد",
+        "ru": "🌟 *Добро пожаловать в AI Code Pro Bot!* 🌟\n\nЯ проверяю ваш код с помощью ИИ.\n\n✨ *Возможности:*\n🔍 Поиск ошибок\n🔧 Исправленный код\n📝 Объяснение\n⚡ Оптимизация\n💡 Лучшие практики\n\n📋 *Поддерживаемые языки:*\nPython, JavaScript, Java, C++, C#, PHP и другие!\n\n🚀 *Планы:*\n🆓 Бесплатно: 10 проверок/день\n💎 Премиум: Безлимитно ($10/мес)\n\n🌐 *Язык:* /language\n\nОтправьте ваш код!\n\n📊 *Команды:*\n/review - Проверка кода\n/premium - Премиум\n/stats - Статистика\n/language - Сменить язык\n/help - Помощь",
+        "zh": "🌟 *欢迎来到 AI Code Pro Bot！* 🌟\n\n我使用AI审查您的代码。\n\n✨ *功能：*\n🔍 查找错误\n🔧 修正后的代码\n📝 解释说明\n⚡ 性能优化\n💡 最佳实践\n\n📋 *支持的编程语言：*\nPython, JavaScript, Java, C++, C#, PHP 等！\n\n🚀 *计划：*\n🆓 免费：每天10次\n💎 高级版：无限次 ($10/月)\n\n🌐 *语言：* /language\n\n发送您的代码！\n\n📊 *命令：*\n/review - 代码审查\n/premium - 高级版\n/stats - 统计\n/language - 更改语言\n/help - 帮助",
+        "fr": "🌟 *Bienvenue sur AI Code Pro Bot !* 🌟\n\nJe révise votre code avec l'IA.\n\n✨ *Fonctionnalités :*\n🔍 Trouver les bugs\n🔧 Code corrigé\n📝 Explication\n⚡ Optimisation\n💡 Bonnes pratiques\n\n📋 *Langages supportés :*\nPython, JavaScript, Java, C++, C#, PHP et plus !\n\n🚀 *Plans :*\n🆓 Gratuit : 10 révisions/jour\n💎 Premium : Illimité ($10/mois)\n\n🌐 *Langue :* /language\n\nEnvoyez votre code !\n\n📊 *Commandes :*\n/review - Révision de code\n/premium - Premium\n/stats - Statistiques\n/language - Changer la langue\n/help - Aide"
+    },
+    "help": {
+        "en": "*Help* 📚\n\n1️⃣ Send your code directly\n2️⃣ Or use `/review`\n\n*Example:*\n`/review python`\nThen send your Python code.\n\nI'll analyze it:\n• Bug detection\n• Fixed version\n• Detailed explanation\n• Optimization tips\n\n*Premium:* /premium\n*Language:* /language",
+        "ps": "*لارښود* 📚\n\n1️⃣ خپل کوډ مستقیم راولېږئ\n2️⃣ یا `/review` وکاروئ\n\n*بېلګه:*\n`/review python`\nبیا خپل Python کوډ راولېږئ.\n\nزه به یې تحلیل کړم:\n• د bugs موندل\n• اصلاح شوې نسخه\n• مفصل تشریح\n• د ښه والي لارې\n\n*Premium:* /premium\n*ژبه:* /language",
+        "fa": "*راهنما* 📚\n\n1️⃣ کد خود را مستقیم بفرستید\n2️⃣ یا از `/review` استفاده کنید\n\n*مثال:*\n`/review python`\nسپس کد Python خود را بفرستید.\n\nتحلیل می‌کنم:\n• یافتن باگ‌ها\n• نسخه اصلاح شده\n• توضیح مفصل\n• نکات بهینه‌سازی\n\n*پریمیوم:* /premium\n*زبان:* /language",
+        "ar": "*مساعدة* 📚\n\n1️⃣ أرسل كودك مباشرة\n2️⃣ أو استخدم `/review`\n\n*مثال:*\n`/review python`\nثم أرسل كود Python.\n\nسأحلله:\n• اكتشاف الأخطاء\n• النسخة المصححة\n• شرح مفصل\n• نصائح التحسين\n\n*بريميوم:* /premium\n*اللغة:* /language",
+        "ur": "*مدد* 📚\n\n1️⃣ اپنا کوڈ براہ راست بھیجیں\n2️⃣ یا `/review` استعمال کریں\n\n*مثال:*\n`/review python`\nپھر اپنا Python کوڈ بھیجیں۔\n\nمیں تجزیہ کروں گا:\n• bugs کی تلاش\n• درست شدہ نسخہ\n• مفصل وضاحت\n• بہتری کے مشورے\n\n*پریمیم:* /premium\n*زبان:* /language",
+        "ru": "*Помощь* 📚\n\n1️⃣ Отправьте код напрямую\n2️⃣ Или используйте `/review`\n\n*Пример:*\n`/review python`\nЗатем отправьте код Python.\n\nЯ проанализирую:\n• Поиск ошибок\n• Исправленная версия\n• Подробное объяснение\n• Советы по оптимизации\n\n*Премиум:* /premium\n*Язык:* /language",
+        "zh": "*帮助* 📚\n\n1️⃣ 直接发送代码\n2️⃣ 或使用 `/review`\n\n*示例：*\n`/review python`\n然后发送Python代码。\n\n我将分析：\n• 错误检测\n• 修正版本\n• 详细说明\n• 优化建议\n\n*高级版：* /premium\n*语言：* /language",
+        "fr": "*Aide* 📚\n\n1️⃣ Envoyez votre code directement\n2️⃣ Ou utilisez `/review`\n\n*Exemple :*\n`/review python`\nPuis envoyez votre code Python.\n\nJe vais analyser :\n• Détection de bugs\n• Version corrigée\n• Explication détaillée\n• Conseils d'optimisation\n\n*Premium :* /premium\n*Langue :* /language"
+    },
+    "stats": {
+        "en": "📊 *Your Stats*\n\n🔍 Reviews Today: {today}\n⭐ Remaining: {remaining}\n💎 Premium: {premium}\n📅 Joined: {joined}\n🎯 Total Reviews: {total}",
+        "ps": "📊 *ستاسو احصایه*\n\n🔍 نن reviews: {today}\n⭐ پاتې: {remaining}\n💎 Premium: {premium}\n📅 یوځای شوی: {joined}\n🎯 ټول reviews: {total}",
+        "fa": "📊 *آمار شما*\n\n🔍 بررسی‌های امروز: {today}\n⭐ باقی‌مانده: {remaining}\n💎 پریمیوم: {premium}\n📅 تاریخ عضویت: {joined}\n🎯 کل بررسی‌ها: {total}",
+        "ar": "📊 *إحصائياتك*\n\n🔍 مراجعات اليوم: {today}\n⭐ المتبقي: {remaining}\n💎 بريميوم: {premium}\n📅 تاريخ الانضمام: {joined}\n🎯 إجمالي المراجعات: {total}",
+        "ur": "📊 *آپ کے اعداد و شمار*\n\n🔍 آج کے ریویوز: {today}\n⭐ باقی: {remaining}\n💎 پریمیم: {premium}\n📅 شامل ہونے کی تاریخ: {joined}\n🎯 کل ریویوز: {total}",
+        "ru": "📊 *Ваша статистика*\n\n🔍 Проверок сегодня: {today}\n⭐ Осталось: {remaining}\n💎 Премиум: {premium}\n📅 Присоединились: {joined}\n🎯 Всего проверок: {total}",
+        "zh": "📊 *您的统计*\n\n🔍 今日审查: {today}\n⭐ 剩余: {remaining}\n💎 高级版: {premium}\n📅 加入日期: {joined}\n🎯 总审查: {total}",
+        "fr": "📊 *Vos statistiques*\n\n🔍 Révisions aujourd'hui : {today}\n⭐ Restant : {remaining}\n💎 Premium : {premium}\n📅 Inscrit le : {joined}\n🎯 Total révisions : {total}"
+    },
+    "daily_limit": {
+        "en": "⚠️ *Daily Limit Reached!*\n\nYou've used 10/10 free reviews today.\n\n💎 Upgrade to Premium for unlimited reviews!\n👉 /premium",
+        "ps": "⚠️ *ننني حد ته ورسیدئ!*\n\nتاسو نن ۱۰/۱۰ وړیا reviews کارولي.\n\n💎 د نامحدود reviews لپاره Premium واخلئ!\n👉 /premium",
+        "fa": "⚠️ *به حد روزانه رسیدید!*\n\nشما ۱۰/۱۰ بررسی رایگان امروز را استفاده کرده‌اید.\n\n💎 برای بررسی نامحدود پریمیوم بخرید!\n👉 /premium",
+        "ar": "⚠️ *وصلت للحد اليومي!*\n\nلقد استخدمت ۱۰/۱۰ مراجعات مجانية اليوم.\n\n💎 ترقية إلى بريميوم لمراجعات غير محدودة!\n👉 /premium",
+        "ur": "⚠️ *روزانہ کی حد تک پہنچ گئے!*\n\nآپ نے آج ۱۰/۱۰ مفت ریویوز استعمال کر لیے۔\n\n💎 لامحدود ریویوز کے لیے پریمیم خریدیں!\n👉 /premium",
+        "ru": "⚠️ *Достигнут дневной лимит!*\n\nВы использовали 10/10 бесплатных проверок сегодня.\n\n💎 Перейдите на Премиум для безлимитных проверок!\n👉 /premium",
+        "zh": "⚠️ *达到每日限制！*\n\n您今天已使用10/10次免费审查。\n\n💎 升级到高级版获得无限次审查！\n👉 /premium",
+        "fr": "⚠️ *Limite quotidienne atteinte !*\n\nVous avez utilisé 10/10 révisions gratuites aujourd'hui.\n\n💎 Passez à Premium pour des révisions illimitées !\n👉 /premium"
+    },
+    "premium_info": {
+        "en": "💎 *AI Code Pro Premium*\n\n✨ *Benefits:*\n🔍 Unlimited code reviews\n⚡ Faster responses\n🎯 Priority support\n📊 Advanced analytics\n\n💰 *Price: $10/month*\n\n🔒 *Payment Methods:*\n• Crypto (USDT, BTC)\n• Payoneer\n\nContact: {admin}\n\n💡 *Why Premium?*\nProfessional developers save hours daily!",
+        "ps": "💎 *AI Code Pro Premium*\n\n✨ *ګټې:*\n🔍 نامحدود code reviews\n⚡ ګړندی ځواب\n🎯 لومړیتوبي مرسته\n📊 پرمختللې احصایه\n\n💰 *قیمت: $10/میاشت*\n\n🔒 *د پیسو ورکولو لارې:*\n• Crypto (USDT, BTC)\n• Payoneer\n\nاړیکه: {admin}\n\n💡 *ولې Premium؟*\nمسلکي پروګرامران هره ورځ ساعتونه وخت سپموي!",
+        "fa": "💎 *AI Code Pro پریمیوم*\n\n✨ *مزایا:*\n🔍 بررسی نامحدود کد\n⚡ پاسخ سریع‌تر\n🎯 پشتیبانی اولویت‌دار\n📊 تحلیل پیشرفته\n\n💰 *قیمت: $۱۰/ماه*\n\n🔒 *روش‌های پرداخت:*\n• Crypto (USDT, BTC)\n• Payoneer\n\nتماس: {admin}\n\n💡 *چرا پریمیوم؟*\nتوسعه‌دهندگان حرفه‌ای روزانه ساعت‌ها صرفه‌جویی می‌کنند!",
+        "ar": "💎 *AI Code Pro بريميوم*\n\n✨ *المزايا:*\n🔍 مراجعات غير محدودة\n⚡ استجابة أسرع\n🎯 دعم ذو أولوية\n📊 تحليلات متقدمة\n\n💰 *السعر: $۱۰/شهر*\n\n🔒 *طرق الدفع:*\n• Crypto (USDT, BTC)\n• Payoneer\n\nاتصال: {admin}\n\n💡 *لماذا بريميوم؟*\nالمطورون المحترفون يوفرون ساعات يومياً!",
+        "ur": "💎 *AI Code Pro پریمیم*\n\n✨ *فوائد:*\n🔍 لامحدود کوڈ ریویوز\n⚡ تیز جوابات\n🎯 ترجیحی سپورٹ\n📊 جدید تجزیہ\n\n💰 *قیمت: $۱۰/ماہ*\n\n🔒 *ادائیگی کے طریقے:*\n• Crypto (USDT, BTC)\n• Payoneer\n\nرابطہ: {admin}\n\n💡 *کیوں پریمیم؟*\nپیشہ ور ڈویلپرز روزانہ گھنٹے بچاتے ہیں!",
+        "ru": "💎 *AI Code Pro Премиум*\n\n✨ *Преимущества:*\n🔍 Безлимитные проверки\n⚡ Быстрые ответы\n🎯 Приоритетная поддержка\n📊 Расширенная аналитика\n\n💰 *Цена: $10/мес*\n\n🔒 *Способы оплаты:*\n• Crypto (USDT, BTC)\n• Payoneer\n\nКонтакты: {admin}\n\n💡 *Зачем Премиум?*\nПрофессиональные разработчики экономят часы ежедневно!",
+        "zh": "💎 *AI Code Pro 高级版*\n\n✨ *好处：*\n🔍 无限次代码审查\n⚡ 更快的响应\n🎯 优先支持\n📊 高级分析\n\n💰 *价格：$10/月*\n\n🔒 *付款方式：*\n• Crypto (USDT, BTC)\n• Payoneer\n\n联系方式：{admin}\n\n💡 *为什么选择高级版？*\n专业开发者每天节省数小时！",
+        "fr": "💎 *AI Code Pro Premium*\n\n✨ *Avantages :*\n🔍 Révisions illimitées\n⚡ Réponses plus rapides\n🎯 Support prioritaire\n📊 Analyses avancées\n\n💰 *Prix : $10/mois*\n\n🔒 *Méthodes de paiement :*\n• Crypto (USDT, BTC)\n• Payoneer\n\nContact : {admin}\n\n💡 *Pourquoi Premium ?*\nLes développeurs pros gagnent des heures chaque jour !"
+    },
+    "analyzing": {
+        "en": "🔍 *Analyzing your code with AI...*\n\n⏳ Please wait...",
+        "ps": "🔍 *AI ستاسو کوډ تحلیلوي...*\n\n⏳ مهرباني وکړئ صبر وکړئ...",
+        "fa": "🔍 *AI در حال تحلیل کد شما...*\n\n⏳ لطفاً صبر کنید...",
+        "ar": "🔍 *AI يحلل كودك...*\n\n⏳ الرجاء الانتظار...",
+        "ur": "🔍 *AI آپ کے کوڈ کا تجزیہ کر رہا ہے...*\n\n⏳ براہ کرم انتظار کریں...",
+        "ru": "🔍 *AI анализирует ваш код...*\n\n⏳ Пожалуйста, подождите...",
+        "zh": "🔍 *AI 正在分析您的代码...*\n\n⏳ 请稍候...",
+        "fr": "🔍 *L'IA analyse votre code...*\n\n⏳ Veuillez patienter..."
+    },
+    "review_complete": {
+        "en": "✅ *Review Complete!*",
+        "ps": "✅ *Review بشپړ شو!*",
+        "fa": "✅ *بررسی کامل شد!*",
+        "ar": "✅ *اكتملت المراجعة!*",
+        "ur": "✅ *ریویو مکمل!*",
+        "ru": "✅ *Проверка завершена!*",
+        "zh": "✅ *审查完成！*",
+        "fr": "✅ *Révision terminée !*"
+    },
+    "no_code": {
+        "en": "🤔 I didn't detect code in your message.\n\nSend me your code directly, or use /review\n\nType /help for more information.",
+        "ps": "🤔 زه پکې کوډ نه وینم.\n\nخپل کوډ راولېږئ، یا /review وکاروئ\n\n/help ولیکئ د لارښود لپاره.",
+        "fa": "🤔 من کدی در پیام شما نیافتم.\n\nکد خود را مستقیماً بفرستید یا از /review استفاده کنید\n\n/help را برای اطلاعات بیشتر تایپ کنید.",
+        "ar": "🤔 لم أكتشف كوداً في رسالتك.\n\nأرسل كودك مباشرة، أو استخدم /review\n\nاكتب /help للمزيد من المعلومات.",
+        "ur": "🤔 مجھے آپ کے پیغام میں کوڈ نہیں ملا۔\n\nاپنا کوڈ براہ راست بھیجیں، یا /review استعمال کریں\n\nمزید معلومات کے لیے /help ٹائپ کریں۔",
+        "ru": "🤔 Я не обнаружил код в вашем сообщении.\n\nОтправьте код напрямую или используйте /review\n\nНапишите /help для получения дополнительной информации.",
+        "zh": "🤔 我在您的消息中未检测到代码。\n\n直接发送您的代码，或使用 /review\n\n输入 /help 获取更多信息。",
+        "fr": "🤔 Je n'ai pas détecté de code dans votre message.\n\nEnvoyez votre code directement, ou utilisez /review\n\nTapez /help pour plus d'informations."
+    },
+    "send_code": {
+        "en": "❌ Please send me some code to review!",
+        "ps": "❌ مهرباني وکړئ د review لپاره کوډ راولېږئ!",
+        "fa": "❌ لطفاً برای بررسی کد بفرستید!",
+        "ar": "❌ الرجاء إرسال كود للمراجعة!",
+        "ur": "❌ براہ کرم ریویو کے لیے کوڈ بھیجیں!",
+        "ru": "❌ Пожалуйста, отправьте код для проверки!",
+        "zh": "❌ 请发送代码以供审查！",
+        "fr": "❌ Veuillez envoyer du code à réviser !"
+    },
+    "review_mode": {
+        "en": "📝 *Code Review Mode* {lang}\n\nPlease send me your code now.",
+        "ps": "📝 *د کوډ Review* {lang}\n\nخپل کوډ راولېږئ.",
+        "fa": "📝 *حالت بررسی کد* {lang}\n\nلطفاً کد خود را بفرستید.",
+        "ar": "📝 *وضع مراجعة الكود* {lang}\n\nالرجاء إرسال كودك الآن.",
+        "ur": "📝 *کوڈ ریویو موڈ* {lang}\n\nبراہ کرم اپنا کوڈ بھیجیں۔",
+        "ru": "📝 *Режим проверки кода* {lang}\n\nПожалуйста, отправьте ваш код.",
+        "zh": "📝 *代码审查模式* {lang}\n\n请现在发送您的代码。",
+        "fr": "📝 *Mode révision de code* {lang}\n\nVeuillez envoyer votre code maintenant."
+    },
+    "language_select": {
+        "en": "🌐 *Select Your Language / خپله ژبه وټاکئ*\n\nClick on your language:\n\n🇬🇧 /lang_en - English\n🇦🇫 /lang_ps - پښتو\n🇦🇫 /lang_fa - دری\n🇸🇦 /lang_ar - العربية\n🇵🇰 /lang_ur - اردو\n🇷🇺 /lang_ru - Русский\n🇨🇳 /lang_zh - 中文\n🇫🇷 /lang_fr - Français",
+        "ps": "🌐 *Select Your Language / خپله ژبه وټاکئ*\n\nپه خپله ژبه کلیک وکړئ:\n\n🇬🇧 /lang_en - English\n🇦🇫 /lang_ps - پښتو\n🇦🇫 /lang_fa - دری\n🇸🇦 /lang_ar - العربية\n🇵🇰 /lang_ur - اردو\n🇷🇺 /lang_ru - Русский\n🇨🇳 /lang_zh - 中文\n🇫🇷 /lang_fr - Français",
+        "fa": "🌐 *Select Your Language / زبان خود را انتخاب کنید*\n\nروی زبان خود کلیک کنید:\n\n🇬🇧 /lang_en - English\n🇦🇫 /lang_ps - پښتو\n🇦🇫 /lang_fa - دری\n🇸🇦 /lang_ar - العربية\n🇵🇰 /lang_ur - اردو\n🇷🇺 /lang_ru - Русский\n🇨🇳 /lang_zh - 中文\n🇫🇷 /lang_fr - Français",
+        "ar": "🌐 *Select Your Language / اختر لغتك*\n\nانقر على لغتك:\n\n🇬🇧 /lang_en - English\n🇦🇫 /lang_ps - پښتو\n🇦🇫 /lang_fa - دری\n🇸🇦 /lang_ar - العربية\n🇵🇰 /lang_ur - اردو\n🇷🇺 /lang_ru - Русский\n🇨🇳 /lang_zh - 中文\n🇫🇷 /lang_fr - Français",
+        "ur": "🌐 *Select Your Language / اپنی زبان منتخب کریں*\n\nاپنی زبان پر کلک کریں:\n\n🇬🇧 /lang_en - English\n🇦🇫 /lang_ps - پښتو\n🇦🇫 /lang_fa - دری\n🇸🇦 /lang_ar - العربية\n🇵🇰 /lang_ur - اردو\n🇷🇺 /lang_ru - Русский\n🇨🇳 /lang_zh - 中文\n🇫🇷 /lang_fr - Français",
+        "ru": "🌐 *Select Your Language / Выберите язык*\n\nНажмите на ваш язык:\n\n🇬🇧 /lang_en - English\n🇦🇫 /lang_ps - پښتو\n🇦🇫 /lang_fa - دری\n🇸🇦 /lang_ar - العربية\n🇵🇰 /lang_ur - اردو\n🇷🇺 /lang_ru - Русский\n🇨🇳 /lang_zh - 中文\n🇫🇷 /lang_fr - Français",
+        "zh": "🌐 *Select Your Language / 选择您的语言*\n\n点击您的语言：\n\n🇬🇧 /lang_en - English\n🇦🇫 /lang_ps - پښتو\n🇦🇫 /lang_fa - دری\n🇸🇦 /lang_ar - العربية\n🇵🇰 /lang_ur - اردو\n🇷🇺 /lang_ru - Русский\n🇨🇳 /lang_zh - 中文\n🇫🇷 /lang_fr - Français",
+        "fr": "🌐 *Select Your Language / Choisissez votre langue*\n\nCliquez sur votre langue :\n\n🇬🇧 /lang_en - English\n🇦🇫 /lang_ps - پښتو\n🇦🇫 /lang_fa - دری\n🇸🇦 /lang_ar - العربية\n🇵🇰 /lang_ur - اردو\n🇷🇺 /lang_ru - Русский\n🇨🇳 /lang_zh - 中文\n🇫🇷 /lang_fr - Français"
+    },
+    "language_changed": {
+        "en": "✅ Language changed to English!",
+        "ps": "✅ ژبه په پښتو بدله شوه!",
+        "fa": "✅ زبان به دری تغییر کرد!",
+        "ar": "✅ تم تغيير اللغة إلى العربية!",
+        "ur": "✅ زبان اردو میں تبدیل ہو گئی!",
+        "ru": "✅ Язык изменён на Русский!",
+        "zh": "✅ 语言已更改为中文！",
+        "fr": "✅ Langue changée en Français !"
+    }
+}
+
+def load_users():
+    if not os.path.exists(USERS_FILE):
+        with open(USERS_FILE, 'w') as f:
+            json.dump({}, f)
+    with open(USERS_FILE, 'r') as f:
+        return json.load(f)
+
+def save_users(users):
+    with open(USERS_FILE, 'w') as f:
+        json.dump(users, f, indent=2)
+
+def get_user(user_id):
+    users = load_users()
+    user_id = str(user_id)
+    if user_id not in users:
+        users[user_id] = {
+            "reviews_today": 0,
+            "last_reset": datetime.now().isoformat(),
+            "is_premium": False,
+            "premium_expiry": None,
+            "joined_date": datetime.now().isoformat(),
+            "total_reviews": 0,
+            "language": "en",
+            "daily_limit": 10
+        }
+        save_users(users)
+    return users[user_id]
+
+def reset_daily_reviews(user):
+    last_reset = datetime.fromisoformat(user["last_reset"])
+    if datetime.now() - last_reset > timedelta(hours=24):
+        user["reviews_today"] = 0
+        user["last_reset"] = datetime.now().isoformat()
+    return user
+
+def update_user(user_id, user_data):
+    users = load_users()
+    users[str(user_id)] = user_data
+    save_users(users)
+
+def get_user_language(user_id):
+    user = get_user(user_id)
+    return user.get("language", "en")
+
+def set_user_language(user_id, lang):
+    user = get_user(user_id)
+    user["language"] = lang
+    update_user(user_id, user)
+
+def review_code_with_ai(code, language="", response_lang="en"):
+    try:
+        headers = {
+            "Authorization": "Bearer " + DEEPSEEK_API_KEY,
+            "Content-Type": "application/json"
+        }
+        
+        lang_part = language if language else ""
+        
+        instruction = LANG_INSTRUCTIONS.get(response_lang, LANG_INSTRUCTIONS["en"])
+        
+        prompt = "You are an expert code reviewer. Analyze this code and provide feedback " + instruction + ".\n\n"
+        prompt += "Provide these sections:\n"
+        prompt += "1. 🔍 Bugs Found: List all bugs and issues\n"
+        prompt += "2. 🔧 Fixed Code: Show the corrected version\n"
+        prompt += "3. 📝 Explanation: Explain what was wrong\n"
+        prompt += "4. ⚡ Optimization: Performance improvement tips\n"
+        prompt += "5. 💡 Best Practices: What could be improved\n\n"
+        prompt += "Code to review:\n```" + lang_part + "\n" + code + "\n```"
+        
+        data = {
+            "model": "deepseek-chat",
+            "messages": [
+                {"role": "system", "content": "You are a professional code reviewer. Always provide clear, helpful feedback with emojis."},
+                {"role": "user", "content": prompt}
+            ],
+            "temperature": 0.3,
+            "max_tokens": 2000
+        }
+        
+        response = requests.post(
+            "https://api.deepseek.com/v1/chat/completions",
+            headers=headers,
+            json=data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            result = response.json()
+            return result["choices"][0]["message"]["content"]
+        else:
+            if response_lang == "ps":
+                return "❌ خطا: " + str(response.status_code) + "\nمهرباني وکړئ بیا هڅه وکړئ."
+            elif response_lang == "fa":
+                return "❌ خطا: " + str(response.status_code) + "\nلطفاً دوباره تلاش کنید."
+            elif response_lang == "ar":
+                return "❌ خطأ: " + str(response.status_code) + "\nالرجاء المحاولة مرة أخرى."
+            else:
+                return "❌ Error: " + str(response.status_code) + "\nPlease try again later."
+            
+    except Exception as e:
+        if response_lang == "ps":
+            return "❌ خطا: " + str(e) + "\nمهرباني وکړئ خپل انټرنیټ وګورئ."
+        else:
+            return "❌ Error: " + str(e) + "\nPlease check your internet connection."
+
+# ================== BOT COMMANDS ==================
+
+@bot.message_handler(commands=['start'])
+def send_welcome(message):
+    lang = get_user_language(message.from_user.id)
+    welcome_text = TEXTS["welcome"].get(lang, TEXTS["welcome"]["en"])
+    bot.reply_to(message, welcome_text, parse_mode='Markdown')
+
+@bot.message_handler(commands=['help'])
+def help_command(message):
+    lang = get_user_language(message.from_user.id)
+    help_text = TEXTS["help"].get(lang, TEXTS["help"]["en"])
+    bot.reply_to(message, help_text, parse_mode='Markdown')
+
+@bot.message_handler(commands=['stats'])
+def stats_command(message):
+    user = get_user(message.from_user.id)
+    user = reset_daily_reviews(user)
+    lang = get_user_language(message.from_user.id)
+    
+    daily_limit = user.get("daily_limit", 10)
+    remaining = daily_limit - user["reviews_today"] if not user["is_premium"] else "∞"
+    
+    premium_status = "✅ Active" if user["is_premium"] else "❌ Inactive"
+    if lang == "ps":
+        premium_status = "✅ فعال" if user["is_premium"] else "❌ غیر فعال"
+    elif lang == "fa":
+        premium_status = "✅ فعال" if user["is_premium"] else "❌ غیر فعال"
+    elif lang == "ar":
+        premium_status = "✅ نشط" if user["is_premium"] else "❌ غير نشط"
+    elif lang == "ur":
+        premium_status = "✅ فعال" if user["is_premium"] else "❌ غیر فعال"
+    elif lang == "ru":
+        premium_status = "✅ Активен" if user["is_premium"] else "❌ Неактивен"
+    elif lang == "zh":
+        premium_status = "✅ 激活" if user["is_premium"] else "❌ 未激活"
+    elif lang == "fr":
+        premium_status = "✅ Actif" if user["is_premium"] else "❌ Inactif"
+    
+    stats_template = TEXTS["stats"].get(lang, TEXTS["stats"]["en"])
+    stats_text = stats_template.format(
+        today=user['reviews_today'],
+        remaining=remaining,
+        premium=premium_status,
+        joined=user['joined_date'][:10],
+        total=user['total_reviews']
+    )
+    
+    if not user['is_premium']:
+        if lang == "ps":
+            stats_text += "\n💡 د نامحدود reviews لپاره Premium واخلئ! /premium"
+        else:
+            stats_text += "\n💡 Upgrade to Premium for unlimited reviews! /premium"
+    
+    bot.reply_to(message, stats_text, parse_mode='Markdown')
+    update_user(message.from_user.id, user)
+
+@bot.message_handler(commands=['premium'])
+def premium_info(message):
+    lang = get_user_language(message.from_user.id)
+    premium_template = TEXTS["premium_info"].get(lang, TEXTS["premium_info"]["en"])
+    premium_text = premium_template.format(admin=ADMIN_USERNAME)
+    bot.reply_to(message, premium_text, parse_mode='Markdown')
+
+@bot.message_handler(commands=['language'])
+def language_command(message):
+    lang = get_user_language(message.from_user.id)
+    lang_text = TEXTS["language_select"].get(lang, TEXTS["language_select"]["en"])
+    bot.reply_to(message, lang_text, parse_mode='Markdown')
+
+# Language selection handlers
+@bot.message_handler(commands=['lang_en'])
+def set_lang_en(message):
+    set_user_language(message.from_user.id, "en")
+    bot.reply_to(message, TEXTS["language_changed"]["en"], parse_mode='Markdown')
+
+@bot.message_handler(commands=['lang_ps'])
+def set_lang_ps(message):
+    set_user_language(message.from_user.id, "ps")
+    bot.reply_to(message, TEXTS["language_changed"]["ps"], parse_mode='Markdown')
+
+@bot.message_handler(commands=['lang_fa'])
+def set_lang_fa(message):
+    set_user_language(message.from_user.id, "fa")
+    bot.reply_to(message, TEXTS["language_changed"]["fa"], parse_mode='Markdown')
+
+@bot.message_handler(commands=['lang_ar'])
+def set_lang_ar(message):
+    set_user_language(message.from_user.id, "ar")
+    bot.reply_to(message, TEXTS["language_changed"]["ar"], parse_mode='Markdown')
+
+@bot.message_handler(commands=['lang_ur'])
+def set_lang_ur(message):
+    set_user_language(message.from_user.id, "ur")
+    bot.reply_to(message, TEXTS["language_changed"]["ur"], parse_mode='Markdown')
+
+@bot.message_handler(commands=['lang_ru'])
+def set_lang_ru(message):
+    set_user_language(message.from_user.id, "ru")
+    bot.reply_to(message, TEXTS["language_changed"]["ru"], parse_mode='Markdown')
+
+@bot.message_handler(commands=['lang_zh'])
+def set_lang_zh(message):
+    set_user_language(message.from_user.id, "zh")
+    bot.reply_to(message, TEXTS["language_changed"]["zh"], parse_mode='Markdown')
+
+@bot.message_handler(commands=['lang_fr'])
+def set_lang_fr(message):
+    set_user_language(message.from_user.id, "fr")
+    bot.reply_to(message, TEXTS["language_changed"]["fr"], parse_mode='Markdown')
+
+@bot.message_handler(commands=['review'])
+def review_command(message):
+    lang = get_user_language(message.from_user.id)
+    parts = message.text.split(maxsplit=1)
+    language = parts[1] if len(parts) > 1 else ""
+    
+    lang_display = "(" + language + ")" if language else ""
+    review_template = TEXTS["review_mode"].get(lang, TEXTS["review_mode"]["en"])
+    response = review_template.format(lang=lang_display)
+    
+    bot.reply_to(message, response, parse_mode='Markdown')
+    bot.register_next_step_handler(message, lambda m: process_code_review(m, language))
+
+@bot.message_handler(func=lambda message: True, content_types=['text'])
+def handle_code(message):
+    text = message.text
+    lang = get_user_language(message.from_user.id)
+    
+    if text.startswith('/'):
+        return
+    
+    code_indicators = [
+        "def ", "class ", "function", "const ", "let ", "var ",
+        "import ", "from ", "#include", "public class", "private",
+        "console.log", "print(", "return", "if (", "for ("
+    ]
+    
+    is_code = False
+    for indicator in code_indicators:
+        if indicator in text:
+            is_code = True
+            break
+    
+    code_chars = sum(1 for c in text if c in '{}();=<>[]')
+    total_chars = len(text)
+    if total_chars > 0 and code_chars / total_chars > 0.05:
+        is_code = True
+    
+    if len(text) > 100 and '\n' in text:
+        is_code = True
+    
+    if is_code:
+        process_code_review(message, "")
+    else:
+        no_code_text = TEXTS["no_code"].get(lang, TEXTS["no_code"]["en"])
+        bot.reply_to(message, no_code_text)
+
+def process_code_review(message, language=""):
+    user_id = message.from_user.id
+    user = get_user(user_id)
+    user = reset_daily_reviews(user)
+    lang = get_user_language(user_id)
+    
+    daily_limit = user.get("daily_limit", 10)
+    
+    if not user["is_premium"] and user["reviews_today"] >= daily_limit:
+        limit_msg = TEXTS["daily_limit"].get(lang, TEXTS["daily_limit"]["en"])
+        bot.reply_to(message, limit_msg, parse_mode='Markdown')
+        return
+    
+    code = message.text
+    
+    if not code.strip():
+        send_code_text = TEXTS["send_code"].get(lang, TEXTS["send_code"]["en"])
+        bot.reply_to(message, send_code_text)
+        return
+    
+    analyzing_text = TEXTS["analyzing"].get(lang, TEXTS["analyzing"]["en"])
+    reviewing_msg = bot.reply_to(message, analyzing_text, parse_mode='Markdown')
+    
+    review = review_code_with_ai(code, language, lang)
+    
+    user["reviews_today"] += 1
+    user["total_reviews"] += 1
+    update_user(user_id, user)
+    
+    remaining = "∞" if user["is_premium"] else str(daily_limit - user["reviews_today"])
+    
+    complete_text = TEXTS["review_complete"].get(lang, TEXTS["review_complete"]["en"])
+    final_text = complete_text + "\n\n" + review + "\n\n━━━━━━━━━━━━━━\n📊 " + str(user['reviews_today']) + " | 🔄 " + remaining
+    
+    try:
+        bot.edit_message_text(
+            final_text,
+            chat_id=message.chat.id,
+            message_id=reviewing_msg.message_id,
+            parse_mode='Markdown'
+        )
+    except:
+        bot.reply_to(message, final_text, parse_mode='Markdown')
+
+print("🚀 AI Code Pro Bot is starting...")
+print("✅ Bot is running in 8 languages!")
+print("🌍 en | ps | fa | ar | ur | ru | zh | fr")
+bot.infinity_polling()
